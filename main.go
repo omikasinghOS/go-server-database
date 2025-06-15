@@ -4,6 +4,8 @@ import (
 	"encoding/json"
 	"log"
 	"net/http"
+	"strconv"
+	"strings"
 )
 
 type Image struct {
@@ -27,8 +29,32 @@ func main() {
 	}
 
 	http.HandleFunc("/images.json", func(w http.ResponseWriter, r *http.Request) {
+		indentStr := r.URL.Query().Get("indent")
+		indent := 0
+		if indentStr != "" {
+			var err error
+			indent, err = strconv.Atoi(indentStr)
+			if err != nil {
+				indent = 0
+				if err != nil {
+					indent = 0
+				}
+			}
+		}
+
+		var b []byte
+		var err error
+		if indent > 0 {
+			b, err = json.MarshalIndent(images, "", strings.Repeat(" ", indent))
+		} else {
+			b, err = json.Marshal(images)
+		}
+
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusInternalServerError)
+			return
+		}
 		w.Header().Add("Content-Type", "application/json")
-		b, _ := json.Marshal(images)
 		w.Write(b)
 	})
 
