@@ -92,7 +92,6 @@ func marshalWithIndent(data any, indentStr string) ([]byte, error) {
 }
 
 func main() {
-	// urlExample := "postgres://username:password@localhost:5432/database_name"
 	if os.Getenv("DATABASE_URL") == "" {
 		fmt.Fprintf(os.Stderr, "DATABASE_URL is not set\n")
 		os.Exit(1)
@@ -104,29 +103,39 @@ func main() {
 		os.Exit(1)
 	}
 
-	fmt.Println("Connected!")
-
-	images, _ := fetchImages(conn)
-
-	for _, img := range images {
-		fmt.Printf("Title: %s\nURL: %s\nAlt Text: %s\n\n", img.Title, img.URL, img.AltText)
-	}
-
 	defer conn.Close(context.Background())
 
 	http.HandleFunc("/images.json", func(w http.ResponseWriter, r *http.Request) {
-		// indentStr := r.URL.Query().Get("indent")
+		indentStr := r.URL.Query().Get("indent")
 
-		// if r.Method == "POST" {
-		// 	image, err := addImage(conn, r)
-		// 	if err != nil {
-		// 		fmt.Fprintln(os.Stderr, err.Error())
-		// } else{
-		// 	res, _ := marshalWithIndent(images, indentStr)
-		// }
+		var res []byte
+		var resErr error
 
-		// w.Header().Add("Content-Type", "application/json")
-		// w.Write(res)
+		if r.Method == "POST" {
+			image, err := addImage(conn, r)
+			if err != nil {
+				fmt.Fprintln(os.Stderr, err.Error())
+				http.Error(w, "Something went wrong", http.StatusInternalServerError)
+				return
+			}
+			res, resErr = marshalWithIndent(image, indentStr)
+		} else {
+			images, err := fetchImages(conn)
+			if err != nil {
+				fmt.Fprintln(os.Stderr, err.Error())
+				http.Error(w, "Something went wrong", http.StatusInternalServerError)
+			}
+
+			res, resErr = marshalWithIndent(images, indentStr)
+		}
+
+		if resErr != nil {
+			fmt.Fprintln(os.Stderr, err.Error())
+			http.Error(w, "Something went wrong", http.StatusInternalServerError)
+		}
+
+		w.Header().Add("Content-Type", "application/json")
+		w.Write(res)
 	})
 
 	log.Fatal(http.ListenAndServe(":8080", nil))
