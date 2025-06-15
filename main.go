@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"io"
 	"log"
 	"net/http"
 	"os"
@@ -42,6 +43,27 @@ func fetchImages(conn *pgx.Conn) ([]Image, error) {
 	}
 
 	return images, nil
+}
+
+func addImage(conn *pgx.Conn, r *http.Request) (*Image, error) {
+	body, err := io.ReadAll(r.Body)
+	if err != nil {
+		return nil, fmt.Errorf("could not read request body: [%w]", err)
+	}
+
+	var image Image
+	err = json.Unmarshal(body, &image)
+	if err != nil {
+		return nil, fmt.Errorf("could not parse request body: [%w]", err)
+	}
+
+	_, err = conn.Exec(context.Background(), "INSERT INTO public.images(title, url, alt_text) VALUES ($1, $2, $3)", image.Title, image.URL, image.AltText)
+
+	if err != nil {
+		return nil, fmt.Errorf("could not insert image: [%w]", err)
+	}
+
+	return &image, nil
 }
 
 func marshalWithIndent(data any, indentStr string) ([]byte, error) {
@@ -93,10 +115,18 @@ func main() {
 	defer conn.Close(context.Background())
 
 	http.HandleFunc("/images.json", func(w http.ResponseWriter, r *http.Request) {
-		indentStr := r.URL.Query().Get("indent")
-		res, _ := marshalWithIndent(images, indentStr)
-		w.Header().Add("Content-Type", "application/json")
-		w.Write(res)
+		// indentStr := r.URL.Query().Get("indent")
+
+		// if r.Method == "POST" {
+		// 	image, err := addImage(conn, r)
+		// 	if err != nil {
+		// 		fmt.Fprintln(os.Stderr, err.Error())
+		// } else{
+		// 	res, _ := marshalWithIndent(images, indentStr)
+		// }
+
+		// w.Header().Add("Content-Type", "application/json")
+		// w.Write(res)
 	})
 
 	log.Fatal(http.ListenAndServe(":8080", nil))
