@@ -42,18 +42,6 @@ func main() {
 
 	defer rows.Close()
 
-	for rows.Next() {
-		var title, url, altText string
-		err = rows.Scan(&title, &url, &altText)
-		if err != nil {
-			fmt.Fprintf(os.Stderr, "Failed to scan row: %v\n", err)
-			continue
-		}
-		fmt.Printf("Title: %s\nURL: %s\nAlt Text: %s\n\n", title, url, altText)
-
-	}
-	defer conn.Close(context.Background())
-
 	images := []Image{
 		{
 			Title:   "Sunset",
@@ -67,6 +55,23 @@ func main() {
 		},
 	}
 
+	for rows.Next() {
+		var title, url, altText string
+		err = rows.Scan(&title, &url, &altText)
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "Failed to scan row: %v\n", err)
+			continue
+		}
+		images = append(images, Image{Title: title, AltText: altText, URL: url})
+
+	}
+
+	for _, img := range images {
+		fmt.Printf("Title: %s\nURL: %s\nAlt Text: %s\n\n", img.Title, img.URL, img.AltText)
+	}
+
+	defer conn.Close(context.Background())
+
 	http.HandleFunc("/images.json", func(w http.ResponseWriter, r *http.Request) {
 		indentStr := r.URL.Query().Get("indent")
 		indent := 0
@@ -75,9 +80,6 @@ func main() {
 			indent, err = strconv.Atoi(indentStr)
 			if err != nil {
 				indent = 0
-				if err != nil {
-					indent = 0
-				}
 			}
 		}
 
