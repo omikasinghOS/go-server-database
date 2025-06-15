@@ -19,6 +19,31 @@ type Image struct {
 	URL     string `json:"url"`
 }
 
+func fetchImages(conn *pgx.Conn) ([]Image, error) {
+	rows, err := conn.Query(context.Background(), "SELECT title, url, alt_text FROM public.images")
+
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "Query failed: %v\n", err)
+		os.Exit(1)
+	}
+
+	defer rows.Close()
+
+	images := []Image{}
+
+	for rows.Next() {
+		var title, url, altText string
+		err = rows.Scan(&title, &url, &altText)
+		if err != nil {
+			return nil, fmt.Errorf("failed to scan row: %w", err)
+		}
+		images = append(images, Image{Title: title, AltText: altText, URL: url})
+
+	}
+
+	return images, nil
+}
+
 func main() {
 	// urlExample := "postgres://username:password@localhost:5432/database_name"
 	if os.Getenv("DATABASE_URL") == "" {
@@ -33,42 +58,12 @@ func main() {
 	}
 
 	fmt.Println("Connected!")
-	rows, err := conn.Query(context.Background(), "SELECT title, url, alt_text FROM public.images")
 
-	if err != nil {
-		fmt.Fprintf(os.Stderr, "Query failed: %v\n", err)
-		os.Exit(1)
-	}
+	images, _ := fetchImages(conn)
 
-	defer rows.Close()
-
-	images := []Image{
-		{
-			Title:   "Sunset",
-			AltText: "Clouds at sunset",
-			URL:     "https://images.unsplash.com/photo-1506815444479-bfdb1e96c566?ixlib=rb-1.2.1&ixid=MnwxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8&auto=format&fit=crop&w=1000&q=80",
-		},
-		{
-			Title:   "Mountain",
-			AltText: "A mountain at sunset",
-			URL:     "https://images.unsplash.com/photo-1540979388789-6cee28a1cdc9?ixlib=rb-1.2.1&ixid=MnwxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8&auto=format&fit=crop&w=1000&q=80",
-		},
-	}
-
-	for rows.Next() {
-		var title, url, altText string
-		err = rows.Scan(&title, &url, &altText)
-		if err != nil {
-			fmt.Fprintf(os.Stderr, "Failed to scan row: %v\n", err)
-			continue
-		}
-		images = append(images, Image{Title: title, AltText: altText, URL: url})
-
-	}
-
-	for _, img := range images {
-		fmt.Printf("Title: %s\nURL: %s\nAlt Text: %s\n\n", img.Title, img.URL, img.AltText)
-	}
+	// for _, img := range images {
+	// 	fmt.Printf("Title: %s\nURL: %s\nAlt Text: %s\n\n", img.Title, img.URL, img.AltText)
+	// }
 
 	defer conn.Close(context.Background())
 
