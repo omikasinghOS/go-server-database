@@ -1,11 +1,16 @@
 package main
 
 import (
+	"context"
 	"encoding/json"
+	"fmt"
 	"log"
 	"net/http"
+	"os"
 	"strconv"
 	"strings"
+
+	"github.com/jackc/pgx/v5"
 )
 
 type Image struct {
@@ -15,6 +20,21 @@ type Image struct {
 }
 
 func main() {
+	// urlExample := "postgres://username:password@localhost:5432/database_name"
+	if os.Getenv("DATABASE_URL") == "" {
+		fmt.Fprintf(os.Stderr, "DATABASE_URL is not set\n")
+		os.Exit(1)
+	}
+	conn, err := pgx.Connect(context.Background(), os.Getenv("DATABASE_URL"))
+
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "unable to connect to database: %v\n", err)
+		os.Exit(1)
+	}
+
+	fmt.Println("Connected!")
+	defer conn.Close(context.Background())
+
 	images := []Image{
 		{
 			Title:   "Sunset",
