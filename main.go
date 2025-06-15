@@ -44,6 +44,31 @@ func fetchImages(conn *pgx.Conn) ([]Image, error) {
 	return images, nil
 }
 
+func marshalWithIndent(data any, indentStr string) ([]byte, error) {
+
+	indent := 0
+	if indentStr != "" {
+		var err error
+		indent, err = strconv.Atoi(indentStr)
+		if err != nil {
+			indent = 0
+		}
+	}
+	var b []byte
+	var err error
+	if indent > 0 {
+		b, err = json.MarshalIndent(data, "", strings.Repeat(" ", indent))
+	} else {
+		b, err = json.Marshal(data)
+	}
+
+	if err != nil {
+		return nil, fmt.Errorf("could not marshal data: [%w]", err)
+	}
+
+	return b, nil
+}
+
 func main() {
 	// urlExample := "postgres://username:password@localhost:5432/database_name"
 	if os.Getenv("DATABASE_URL") == "" {
@@ -61,37 +86,17 @@ func main() {
 
 	images, _ := fetchImages(conn)
 
-	// for _, img := range images {
-	// 	fmt.Printf("Title: %s\nURL: %s\nAlt Text: %s\n\n", img.Title, img.URL, img.AltText)
-	// }
+	for _, img := range images {
+		fmt.Printf("Title: %s\nURL: %s\nAlt Text: %s\n\n", img.Title, img.URL, img.AltText)
+	}
 
 	defer conn.Close(context.Background())
 
 	http.HandleFunc("/images.json", func(w http.ResponseWriter, r *http.Request) {
 		indentStr := r.URL.Query().Get("indent")
-		indent := 0
-		if indentStr != "" {
-			var err error
-			indent, err = strconv.Atoi(indentStr)
-			if err != nil {
-				indent = 0
-			}
-		}
-
-		var b []byte
-		var err error
-		if indent > 0 {
-			b, err = json.MarshalIndent(images, "", strings.Repeat(" ", indent))
-		} else {
-			b, err = json.Marshal(images)
-		}
-
-		if err != nil {
-			http.Error(w, err.Error(), http.StatusInternalServerError)
-			return
-		}
+		res, _ := marshalWithIndent(images, indentStr)
 		w.Header().Add("Content-Type", "application/json")
-		w.Write(b)
+		w.Write(res)
 	})
 
 	log.Fatal(http.ListenAndServe(":8080", nil))
