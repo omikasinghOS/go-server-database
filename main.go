@@ -33,6 +33,25 @@ func main() {
 	}
 
 	fmt.Println("Connected!")
+	rows, err := conn.Query(context.Background(), "SELECT title, url, alt_text FROM public.images")
+
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "Query failed: %v\n", err)
+		os.Exit(1)
+	}
+
+	defer rows.Close()
+
+	for rows.Next() {
+		var title, url, altText string
+		err = rows.Scan(&title, &url, &altText)
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "Failed to scan row: %v\n", err)
+			continue
+		}
+		fmt.Printf("Title: %s\nURL: %s\nAlt Text: %s\n\n", title, url, altText)
+
+	}
 	defer conn.Close(context.Background())
 
 	images := []Image{
